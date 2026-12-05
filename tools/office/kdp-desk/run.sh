@@ -15,6 +15,9 @@ result="$(grep -m1 -o 'RESULT: .*' <(tac "$log") | cut -c1-300)"
 [ -n "$result" ] || result="RESULT: blocked — no result line (exit $rc), see $log on the server"
 status=ok; [[ "$result" == "RESULT: ok"* ]] || status=blocked
 echo "$result"
+if [ "$status" = blocked ]; then
+  result="$result | log tail: $(tail -c 2000 "$log" | sed -E 's/(sk-or-v1-|sk-ant-|sk-|gsk_|csk-|AIza)[A-Za-z0-9_-]{6,}/\1***/g')"
+fi
 
 # Report to Task Hub with the heartbeat token (office_report), so Claude in a chat can read the outcome.
 SB_URL=https://mbbucsageoyxhekzbmyq.supabase.co
