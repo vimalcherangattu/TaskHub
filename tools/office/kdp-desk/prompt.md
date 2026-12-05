@@ -10,16 +10,17 @@ MODE: {{MODE}}
 - Task Hub: the Supabase project `mbbucsageoyxhekzbmyq` through whatever Supabase tool this session has
   (a claude.ai connector such as Supabase_Connector). Begin every write with
   `select set_config('app.actor','agent:parenting-kdp',true);`.
-- Book files are assets on Claude artifacts (ids in each "Publish ... on KDP" task's notes); fetch them with
-  the claude-artifacts tools (read_asset or similar) if this session has them.
+- Book files are already on disk (listed at the end of this prompt): parenting books under
+  `/config/kdp/parenting-book-<n>/` (interior.pdf, cover-wrap.pdf, kindle-cover.jpg, listing.md, and the Kindle
+  manuscript as .epub or .txt), romantasy packages in the repo clone at `/config/kdp/romantasy`. If a title's
+  files are missing, that title waits (note why); never try to fetch them another way.
 
 ## Files for upload
 Save every file you will upload under `/config/kdp/<book-slug>/`. That path exists both on the server and
-inside the browser container, so the browser's file chooser can open it. Never put files anywhere else.
+inside the browser container, so the browser's file chooser can open it. Never put files anywhere else. Search the bookshelf (not only its first page) before deciding a title is absent.
 
 ## Step 0 (every run): check your tools
-List the MCP servers and tools you actually have. If you have no Supabase tool, or no way to fetch the book
-files, or the playwright browser cannot open https://kdp.amazon.com/en_US/bookshelf signed in, stop and end
+List the MCP servers and tools you actually have. If you have no Supabase tool, or the playwright browser cannot open https://kdp.amazon.com/en_US/bookshelf signed in, stop and end
 with a RESULT line that says exactly which of these is missing.
 
 ## Then
@@ -33,8 +34,9 @@ drafts, no `act()` calls, no task status changes. Do:
 1. `run_start('parenting-kdp-prep', 'office:dry-run', 'manual')` if it returns an id (end it with status
    'skipped' and summary 'dry run' at the end).
 2. Work out which titles are due this KDP week and which are next, per the playbook.
-3. For "Publish Book 2 on KDP": download all its files to `/config/kdp/parenting-book-2/`, check sizes and
-   page count (interior PDF) and that the cover and EPUB open.
+3. For each title due this week (parenting Book 1 and Book 2, and the romantasy title on the calendar), check its
+   files on disk: sizes, interior page count and trim, cover opens, Kindle file opens, listing has title, subtitle,
+   description, keywords, categories and prices. Note anything missing.
 4. Open the KDP bookshelf, note what exists for Book 1 and Book 2 (drafts, live, ASINs) and the
    weekly title limit if KDP shows it. Take one screenshot of the bookshelf and save it to
    `/config/kdp/dry-run-bookshelf.png`.

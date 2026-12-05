@@ -8,7 +8,27 @@ MODE=LIVE; JOB=kdp-desk
 mkdir -p logs /config/kdp 2>/dev/null || true
 log="logs/$(date +%Y%m%d-%H%M)-$MODE.log"
 
-prompt="$(sed "s/{{MODE}}/$MODE/" prompt.md)"
+# Collect book files dropped into Task Hub (office_files) into /config/kdp/ before the run.
+SB_URL=https://mbbucsageoyxhekzbmyq.supabase.co; SB_KEY=sb_publishable_mVoEHUZ40dF4cp-jRF__IA_hObDMvif
+TOKEN="$(grep -m1 '^OFFICE_HEARTBEAT_TOKEN=' /opt/office/secrets.env | cut -d= -f2-)"
+rpc() { curl -sf -m 60 -X POST "$SB_URL/rest/v1/rpc/$1" -H "apikey: $SB_KEY" -H "Content-Type: application/json" -d "$2"; }
+files="$(rpc office_file_list "$(jq -nc --arg t "$TOKEN" '{p_token:$t}')" | jq -r '.[] | .name + " " + .sha256' 2>/dev/null)"
+while read -r name sha; do
+  [ -n "$name" ] || continue
+  dest="/config/kdp/$name"; mkdir -p "$(dirname "$dest")"
+  [ -f "$dest" ] && [ "$(sha256sum "$dest" | cut -d' ' -f1)" = "$sha" ] && continue
+  rpc office_file_get "$(jq -nc --arg t "$TOKEN" --arg n "$name" '{p_token:$t,p_name:$n}')" | jq -r . | base64 -d > "$dest.tmp" && mv "$dest.tmp" "$dest"
+  # A .txt that is really a base64-encoded EPUB becomes a real .epub beside it.
+  case "$dest" in *.txt) if base64 -d "$dest" 2>/dev/null | head -c 2 | grep -q PK; then base64 -d "$dest" > "${dest%.txt}.epub"; fi;; esac
+done <<<"$files"
+# Romantasy packages come from the public Romantasy-Factory repo.
+if [ -d /config/kdp/romantasy/.git ]; then git -C /config/kdp/romantasy pull -q --ff-only || true
+else git clone -q --depth 1 https://github.com/vimalcherangattu/Romantasy-Factory /config/kdp/romantasy || true; fi
+inventory="$(cd /config/kdp && find . -maxdepth 3 -type f -not -path './romantasy/.git/*' | grep -v '^./romantasy/' | sort | tr '\n' ' ')"
+
+prompt="$(sed "s/{{MODE}}/$MODE/" prompt.md)
+Files already on disk under /config/kdp: $inventory
+Romantasy repo clone: /config/kdp/romantasy (look in its package/ folders)."
 timeout 100m claude -p "$prompt" --dangerously-skip-permissions --max-turns 150 >"$log" 2>&1
 rc=$?
 result="$(grep -m1 -o 'RESULT: .*' <(tac "$log") | cut -c1-300)"
